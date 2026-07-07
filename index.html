@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>كورة برو | KoraPro - منصة كرة القدم الشاملة</title>
+
+<!-- ============================================================
+     الخطوط: Tajawal للعربية (Black للعناوين / Regular للنصوص)
+     Rajdhani للأرقام والنتائج (إحساس لوحة النتائج الرقمية)
+============================================================ -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+
+<!-- Font Awesome للأيقونات -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+<!-- Tailwind CSS (CDN) -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  // ============================================================
+  // إعدادات Tailwind المخصصة: نظام الألوان + الخطوط + الدارك مود
+  // ============================================================
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        colors: {
+          // --- ألوان الوضع الليلي (الأساسي) : أجواء الملعب ليلاً ---
+          pitch: {
+            bg:      '#0A0F1C', // خلفية الصفحة
+            surface: '#121A2B', // خلفية البطاقات
+            elevated:'#1A2438', // بطاقات مرتفعة / hover
+            border:  '#232F47',
+          },
+          brand: {
+            green:  '#17D97A', // أخضر الملعب - Live / نجاح
+            gold:   '#F5B942', // ذهبي - تصنيفات ونجوم
+            live:   '#FF4757', // أحمر - مباشر الآن
+            blue:   '#2E7CF6', // أزرق ثانوي - روابط ومعلومات
+          },
+          ink: {
+            DEFAULT: '#F1F4F9', // نص أساسي (وضع ليلي)
+            muted:   '#8992A9', // نص خافت
+          }
+        },
+        fontFamily: {
+          'arabic': ['Tajawal', 'sans-serif'],   // للعناوين والنصوص
+          'score':  ['Rajdhani', 'sans-serif'],  // للأرقام والنتائج
+        },
+        boxShadow: {
+          'glow-green': '0 0 25px -5px rgba(23, 217, 122, 0.35)',
+          'glow-gold':  '0 0 25px -5px rgba(245, 185, 66, 0.35)',
+        }
+      }
+    }
+  }
+</script>
+
+<style>
+  /* ============================================================
+     تخصيصات عامة فوق Tailwind
+  ============================================================ */
+  html { scroll-behavior: smooth; }
+  body { font-family: 'Tajawal', sans-serif; }
+  .font-score { font-family: 'Rajdhani', sans-serif; }
+
+  /* شريط تمرير مخصص */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #17D97A55; border-radius: 10px; }
+
+  /* نبضة نقطة "مباشر" - العنصر المميز في الموقع */
+  @keyframes live-pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(255, 71, 87, 0.7); }
+    70%  { box-shadow: 0 0 0 8px rgba(255, 71, 87, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(255, 71, 87, 0); }
+  }
+  .live-dot { animation: live-pulse 1.6s infinite; }
+
+  /* شريط الأخبار العاجلة المتحرك (Ticker) */
+  @keyframes ticker-scroll {
+    0%   { transform: translateX(0%); }
+    100% { transform: translateX(100%); }
+  }
+  .ticker-track {
+    animation: ticker-scroll 40s linear infinite;
+  }
+  .ticker-track:hover { animation-play-state: paused; }
+
+  /* تلاشي عند تبديل شرائح الهيرو */
+  .slide { transition: opacity 0.9s ease-in-out; }
+
+  /* توهج خفيف عند مرور الفأرة فوق البطاقات */
+  .card-hover { transition: all 0.3s ease; }
+  .card-hover:hover { transform: translateY(-4px); border-color: #17D97A66; }
+
+  /* شعاع كاشف ضوئي خلف الهيرو (يعطي إحساس أضواء الملعب) */
+  .floodlight {
+    background: radial-gradient(ellipse 60% 50% at 50% 0%, rgba(23,217,122,0.18), transparent 70%);
+  }
+</style>
+</head>
+
+<!--
+  ملاحظة للتطوير المستقبلي:
+  - body يحمل كلاس bg-white في الوضع الفاتح، و dark:bg-pitch-bg في الوضع الليلي.
+  - كل قسم أدناه مُعلَّق بوضوح ليسهل فصله إلى component مستقل (React/Vue/Blade...).
+-->
+<body class="bg-white dark:bg-pitch-bg text-gray-800 dark:text-ink transition-colors duration-300">
+
+<!-- ============================================================
+     COMPONENT: Theme Toggle Button (عائم أسفل الشاشة)
+============================================================ -->
+<button id="themeToggle" aria-label="تبديل الوضع الليلي"
+  class="fixed bottom-6 left-6 z-50 w-12 h-12 rounded-full bg-pitch-surface dark:bg-brand-green text-brand-green dark:text-pitch-bg border border-pitch-border dark:border-transparent shadow-glow-green flex items-center justify-center hover:scale-110 transition-transform">
+  <i class="fa-solid fa-moon dark:hidden"></i>
+  <i class="fa-solid fa-sun hidden dark:block"></i>
+</button>
+
+<!-- ============================================================
+     COMPONENT: Header (شعار + قائمة تنقل + بحث + دخول/عضوية)
+============================================================ -->
+<header class="sticky top-0 z-40 bg-white/90 dark:bg-pitch-bg/90 backdrop-blur-md border-b border-gray-200 dark:border-pitch-border">
+  <div class="max-w-7xl mx-auto px-4 lg:px-8">
+    <div class="flex items-center justify-between h-20">
+
+      <!-- الشعار -->
+      <a href="#" class="flex items-center gap-2 shrink-0">
+        <span class="w-10 h-10 rounded-lg bg-brand-green flex items-center justify-center shadow-glow-green">
+          <i class="fa-solid fa-futbol text-pitch-bg text-lg"></i>
+        </span>
+        <span class="text-2xl font-black text-gray-900 dark:text-white">كورة<span class="text-brand-green">برو</span></span>
+      </a>
+
+      <!-- القائمة الرئيسية (Desktop) -->
+      <nav class="hidden lg:flex items-center gap-8 font-bold text-sm">
+        <a href="#" class="text-brand-green">الرئيسية</a>
+        <a href="#leagues" class="hover:text-brand-green transition-colors">الدوريات</a>
+        <a href="#transfers" class="hover:text-brand-green transition-colors">انتقالات</a>
+        <a href="#videos" class="hover:text-brand-green transition-colors">فيديوهات</a>
+        <a href="#stats" class="hover:text-brand-green transition-colors">إحصائيات</a>
+      </nav>
+
+      <!-- البحث + الدخول -->
+      <div class="flex items-center gap-3">
+        <!-- شريط بحث سريع (Desktop) -->
+        <div class="hidden md:flex items-center bg-gray-100 dark:bg-pitch-surface rounded-full px-4 py-2 w-56 border border-transparent focus-within:border-brand-green transition-colors">
+          <i class="fa-solid fa-magnifying-glass text-gray-400 dark:text-ink-muted text-sm"></i>
+          <input type="text" placeholder="ابحث عن فريق، لاعب..."
+            class="bg-transparent outline-none border-0 text-sm px-2 w-full placeholder:text-gray-400 dark:placeholder:text-ink-muted" />
+        </div>
+
+        <button class="hidden sm:block text-sm font-bold hover:text-brand-green transition-colors">تسجيل دخول</button>
+        <button class="bg-brand-green text-pitch-bg text-sm font-bold px-4 py-2.5 rounded-full hover:shadow-glow-green transition-shadow">
+          اشترك الآن
+        </button>
+
+        <!-- زر القائمة للموبايل -->
+        <button id="mobileMenuBtn" class="lg:hidden w-10 h-10 flex items-center justify-center text-xl">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- القائمة المنسدلة للموبايل -->
+  <nav id="mobileMenu" class="hidden lg:hidden border-t border-gray-200 dark:border-pitch-border px-4 py-4 flex flex-col gap-4 font-bold">
+    <a href="#" class="text-brand-green">الرئيسية</a>
+    <a href="#leagues">الدوريات</a>
+    <a href="#transfers">انتقالات</a>
+    <a href="#videos">فيديوهات</a>
+    <a href="#stats">إحصائيات</a>
+  </nav>
+</header>
+
+<!-- ============================================================
+     COMPONENT: Live Ticker (العنصر المميز - شريط مباريات مباشر متحرك)
+     ملاحظة API: هذا الشريط يُغذّى مستقبلاً من endpoint مثل /api/matches/live
+============================================================ -->
+<div class="bg-pitch-surface dark:bg-pitch-surface border-b border-pitch-border overflow-hidden py-2.5">
+  <div class="flex items-center gap-6 px-4">
+    <span class="shrink-0 flex items-center gap-2 bg-brand-live/15 text-brand-live text-xs font-bold px-3 py-1 rounded-full">
+      <span class="w-2 h-2 rounded-full bg-brand-live live-dot"></span> مباشر الآن
+    </span>
+    <div class="overflow-hidden w-full">
+      <div id="tickerTrack" class="ticker-track flex gap-10 whitespace-nowrap font-score text-sm font-semibold text-ink dark:text-ink">
+        <!-- عناصر تتكرر لعمل تمرير متصل -->
+        <span>⚽ الأهلي 2 - 1 الزمالك <span class="text-brand-live">78'</span></span>
+        <span>ريال مدريد 3 - 0 برشلونة <span class="text-brand-live">65'</span></span>
+        <span>مانشستر سيتي 1 - 1 ليفربول <span class="text-brand-live">HT</span></span>
+        <span>بايرن ميونخ 2 - 2 دورتموند <span class="text-brand-live">89'</span></span>
+        <span>باريس سان جيرمان 4 - 0 مارسيليا <span class="text-brand-live">55'</span></span>
+        <!-- تكرار العناصر لضمان استمرارية الحركة -->
+        <span>⚽ الأهلي 2 - 1 الزمالك <span class="text-brand-live">78'</span></span>
+        <span>ريال مدريد 3 - 0 برشلونة <span class="text-brand-live">65'</span></span>
+        <span>مانشستر سيتي 1 - 1 ليفربول <span class="text-brand-live">HT</span></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     COMPONENT: Hero Section (Carousel لأهم 3 أخبار عاجلة)
+     ملاحظة API: يُغذّى من /api/news/breaking (أعلى 3 عناصر أولوية)
+============================================================ -->
+<section class="relative h-[70vh] min-h-[480px] overflow-hidden floodlight">
+  <div id="heroSlider" class="relative w-full h-full">
+
+    <!-- الشريحة 1 -->
+    <div class="hero-slide slide absolute inset-0" data-index="0">
+      <img src="https://images.unsplash.com/photo-1522778119026-d647f0596c20?q=80&w=1600&auto=format&fit=crop"
+           class="w-full h-full object-cover" alt="نهائي دوري أبطال أوروبا" />
+      <div class="absolute inset-0 bg-gradient-to-t from-pitch-bg via-pitch-bg/50 to-pitch-bg/10"></div>
+      <div class="absolute bottom-0 right-0 p-6 lg:p-16 max-w-3xl">
+        <span class="bg-brand-live text-white text-xs font-bold px-3 py-1 rounded-full">عاجل</span>
+        <h1 class="text-3xl lg:text-6xl font-black text-white mt-4 leading-tight">
+          مانشستر سيتي يتوّج بلقب دوري أبطال أوروبا للمرة الثانية
+        </h1>
+        <p class="text-gray-200 mt-3 hidden lg:block">تفاصيل المباراة النهائية الحاسمة وردود فعل النجوم عقب التتويج التاريخي في إسطنبول.</p>
+      </div>
+    </div>
+
+    <!-- الشريحة 2 -->
+    <div class="hero-slide slide absolute inset-0 opacity-0" data-index="1">
+      <img src="https://images.unsplash.com/photo-1517927033932-b3d18e61fb3a?q=80&w=1600&auto=format&fit=crop"
+           class="w-full h-full object-cover" alt="انتقال نجم عالمي" />
+      <div class="absolute inset-0 bg-gradient-to-t from-pitch-bg via-pitch-bg/50 to-pitch-bg/10"></div>
+      <div class="absolute bottom-0 right-0 p-6 lg:p-16 max-w-3xl">
+        <span class="bg-brand-gold text-pitch-bg text-xs font-bold px-3 py-1 rounded-full">انتقالات</span>
+        <h1 class="text-3xl lg:text-6xl font-black text-white mt-4 leading-tight">
+          صفقة القرن: نجم برشلونة في طريقه رسمياً إلى الدوري السعودي
+        </h1>
+        <p class="text-gray-200 mt-3 hidden lg:block">مصادر مقربة تؤكد اقتراب توقيع العقد بعد مفاوضات استمرت أسابيع.</p>
+      </div>
+    </div>
+
+    <!-- الشريحة 3 -->
+    <div class="hero-slide slide absolute inset-0 opacity-0" data-index="2">
+      <img src="https://images.unsplash.com/photo-1489944440615-453fc2b6a9a9?q=80&w=1600&auto=format&fit=crop"
+           class="w-full h-full object-cover" alt="مباراة كرة قدم" />
+      <div class="absolute inset-0 bg-gradient-to-t from-pitch-bg via-pitch-bg/50 to-pitch-bg/10"></div>
+      <div class="absolute bottom-0 right-0 p-6 lg:p-16 max-w-3xl">
+        <span class="bg-brand-blue text-white text-xs font-bold px-3 py-1 rounded-full">تحليل</span>
+        <h1 class="text-3xl lg:text-6xl font-black text-white mt-4 leading-tight">
+          كيف غيّرت التكتيكات الحديثة مفهوم خط الوسط في كرة القدم؟
+        </h1>
+        <p class="text-gray-200 mt-3 hidden lg:block">تحليل تكتيكي معمّق لأبرز المدارس الأوروبية الحديثة في اللعب.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- أزرار التنقل بين الشرائح -->
+  <button id="heroPrev" class="absolute top-1/2 -translate-y-1/2 right-4 z-20 w-10 h-10 rounded-full bg-black/40 text-white flex items-center justify-center hover:bg-brand-green hover:text-pitch-bg transition-colors">
+    <i class="fa-solid fa-chevron-right"></i>
+  </button>
+  <button id="heroNext" class="absolute top-1/2 -translate-y-1/2 left-4 z-20 w-10 h-10 rounded-full bg-black/40 text-white flex items-center justify-center hover:bg-brand-green hover:text-pitch-bg transition-colors">
+    <i class="fa-solid fa-chevron-left"></i>
+  </button>
+
+  <!-- مؤشرات الشرائح -->
+  <div id="heroDots" class="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex gap-2"></div>
+</section>
+
+<main class="max-w-7xl mx-auto px-4 lg:px-8">
+
+  <!-- ============================================================
+       COMPONENT: Live Dashboard (جدول النتائج المباشرة)
+       ملاحظة API: /api/matches/today - كل صف = { minute, teamA, teamB, scoreA, scoreB, league }
+  ============================================================ -->
+  <section class="py-14">
+    <div class="flex items-center justify-between mb-6">
+      <h2 class="text-2xl lg:text-3xl font-black flex items-center gap-3">
+        <span class="w-2 h-8 bg-brand-green rounded-full"></span>
+        نتائج اليوم مباشر
+      </h2>
+      <a href="#" class="text-brand-green text-sm font-bold hover:underline">عرض كل المباريات ←</a>
+    </div>
+
+    <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4" id="liveMatchesGrid">
+      <!-- بطاقة مباراة (تتكرر ديناميكياً عبر JS/API) -->
+      <!-- Template: كل بطاقة تمثل match-card قابلة للتوليد من بيانات JSON -->
+      <div class="match-card card-hover bg-gray-50 dark:bg-pitch-surface border border-gray-200 dark:border-pitch-border rounded-2xl p-5">
+        <div class="flex items-center justify-between text-xs text-gray-500 dark:text-ink-muted mb-4">
+          <span>دوري روشن السعودي</span>
+          <span class="flex items-center gap-1.5 text-brand-live font-bold">
+            <span class="w-1.5 h-1.5 rounded-full bg-brand-live live-dot"></span> 78'
+          </span>
+        </div>
+        <div class="flex items-center justify-between">
+          <div class="flex flex-col items-center gap-2 w-1/3">
+            <img src="https://api.dicebear.com/7.x/shapes/svg?seed=Hilal" class="w-10 h-10 rounded-full bg-white" alt="الهلال">
+            <span class="text-sm font-bold text-center">الهلال</span>
+          </div>
+          <div class="font-score text-3xl font-bold text-gray-900 dark:text-white">2 - 1</div>
+          <div class="flex flex-col items-center gap-2 w-1/3">
+            <img src="https://api.dicebear.com/7.x/shapes/svg?seed=Nassr" class="w-10 h-10 rounded-full bg-white" alt="النصر">
+            <span class="text-sm font-bold text-center">النصر</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="match-card card-hover bg-gray-50 dark:bg-pitch-surface border border-gray-200 dark:border-pitch-border rounded-2xl p-5">
+        <div class="flex items-center justify-between text-xs text-gray-500 dark:text-ink-muted mb-4">
+          <span>الدوري الإنجليزي الممتاز</span>
+          <span class="flex items-center gap-1.5 text-brand-live font-bold">
+            <span class="w-1.5 h-1.5 rounded-full bg-brand-live live-dot"></span> 45'+2
+          </span>
+        </div>
+        <div class="flex items-center justify-between">
+          <div class="flex flex-col items-center gap-2 w-1/3">
+            <img src="https://api.dicebear.com/7.x/shapes/svg?seed=City" class="w-10 h-10 rounded-full bg-white" alt="مانشستر سيتي">
+            <span class="text-sm font-bold text-center">مان سيتي</span>
+          </div>
+          <div class="font-score text-3xl font-bold text-gray-900 dark:text-white">1 - 1</div>
+          <div class="flex flex-col items-center gap-2 w-1/3">
+            <img src="https://api.dicebear.com/7.x/shapes/svg?seed=Liverpool" class="w-10 h-10 rounded-full bg-white" alt="ليفربول">
+            <span class="text-sm font-bold text-center">ليفربول</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="match-card card-hover bg-gray-50 dark:bg-pitch-surface border border-gray-200 dark:border-pitch-border rounded-2xl p-5">
+        <div class="flex items-center justify-between text-xs text-gray-500 dark:text-ink-muted mb-4">
+          <span>الدوري الإسباني</span>
+          <span class="font-bold text-brand-gold">لم تبدأ - 21:00</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <div class="flex flex-col items-center gap-2 w-1/3">
+            <img src="https://api.dicebear.com/7.x/shapes/svg?seed=Real" class="w-10 h-10 rounded-full bg-white" alt="ريال مدريد">
+            <span class="text-sm font-bold text-center">ريال مدريد</span>
+          </div>
+          <div class="font-score text-2xl font-bold text-gray-400 dark:text-ink-muted">VS</div>
+          <div class="flex flex-col items-center gap-2 w-1/3">
+            <img src="https://api.dicebear.com/7.x/shapes/svg?seed=Barca" class="w-10 h-10 rounded-full bg-white" alt="برشلونة">
+            <span class="text-sm font-bold text-center">برشلونة</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       COMPONENT: News Portal (أحدث الأخبار / الأكثر قراءة / تحليلات)
+       ملاحظة API: /api/news?category=latest|popular|analysis
+  ============================================================ -->
+  <section class="py-14 border-t border-gray-200 dark:border-pitch-border">
+    <h2 class="text-2xl lg:text-3xl font-black flex items-center gap-3 mb-8">
+      <span class="w-2 h-8 bg-brand-blue rounded-full"></span>
+      بوابة الأخبار
+    </h2>
+
+    <!-- تبويبات التصنيف -->
+    <div class="flex gap-2 mb-8 border-b border-gray-200 dark:border-pitch-border" id="newsTabs">
+      <button data-tab="latest" class="news-tab active px-5 py-2.5 font-bold text-sm border-b-2 border-brand-green text-brand-green">أحدث الأخبار</button>
+      <button data-tab="popular" class="news-tab px-5 py-2.5 font-bold text-sm border-b-2 border-transparent text-gray-500 dark:text-ink-muted hover:text-brand-green">الأكثر قراءة</button>
+      <button data-tab="analysis" class="news-tab px-5 py-2.5 font-bold text-sm border-b-2 border-transparent text-gray-500 dark:text-ink-muted hover:text-brand-green">تحليلات</button>
+    </div>
+
+    <div class="grid md:grid-cols-3 gap-6" id="newsGrid">
+      <!-- بطاقة خبر (Template قابل للتكرار من مصفوفة بيانات) -->
+      <article class="card-hover bg-gray-50 dark:bg-pitch-surface border border-gray-200 dark:border-pitch-border rounded-2xl overflow-hidden">
+        <img src="https://images.unsplash.com/photo-1431324155629-1a6deb1dec8d?q=80&w=800&auto=format&fit=crop" class="w-full h-44 object-cover" alt="خبر">
+        <div class="p-5">
+          <span class="text-xs font-bold text-brand-green">دوري أبطال أوروبا</span>
+          <h3 class="font-bold text-lg mt-2 leading-snug">مفاجآت القرعة: عمالقة أوروبا في مجموعة الموت</h3>
+          <p class="text-sm text-gray-500 dark:text-ink-muted mt-2">قرعة نارية تجمع أربعة أندية بطلة في مجموعة واحدة هذا الموسم.</p>
+          <div class="flex items-center justify-between mt-4 text-xs text-gray-400 dark:text-ink-muted">
+            <span><i class="fa-regular fa-clock"></i> منذ ساعتين</span>
+            <span><i class="fa-regular fa-eye"></i> 12.4K</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="card-hover bg-gray-50 dark:bg-pitch-surface border border-gray-200 dark:border-pitch-border rounded-2xl overflow-hidden">
+        <img src="https://images.unsplash.com/photo-1508098682722-e99c43a406b2?q=80&w=800&auto=format&fit=crop" class="w-full h-44 object-cover" alt="خبر">
+        <div class="p-5">
+          <span class="text-xs font-bold text-brand-gold">انتقالات</span>
+          <h3 class="font-bold text-lg mt-2 leading-snug">رسمياً: تجديد عقد النجم الشاب حتى 2029</h3>
+          <p class="text-sm text-gray-500 dark:text-ink-muted mt-2">النادي يحسم الجدل ويعلن التجديد بشرط جزائي ضخم.</p>
+          <div class="flex items-center justify-between mt-4 text-xs text-gray-400 dark:text-ink-muted">
+            <span><i class="fa-regular fa-clock"></i> منذ 5 ساعات</span>
+            <span><i class="fa-regular fa-eye"></i> 8.1K</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="card-hover bg-gray-50 dark:bg-pitch-surface border border-gray-200 dark:border-pitch-border rounded-2xl overflow-hidden">
+        <img src="https://images.unsplash.com/photo-1489944440615-453fc2b6a9a9?q=80&w=800&auto=format&fit=crop" class="w-full h-44 object-cover" alt="خبر">
+        <div class="p-5">
+          <span class="text-xs font-bold text-brand-blue">تحليل تكتيكي</span>
+          <h3 class="font-bold text-lg mt-2 leading-snug">لماذا نجح نظام 4-3-3 هذا الموسم أكثر من أي وقت مضى؟</h3>
+          <p class="text-sm text-gray-500 dark:text-ink-muted mt-2">قراءة تحليلية في أبرز الأنظمة التكتيكية المستخدمة أوروبياً.</p>
+          <div class="flex items-center justify-between mt-4 text-xs text-gray-400 dark:text-ink-muted">
+            <span><i class="fa-regular fa-clock"></i> أمس</span>
+            <span><i class="fa-regular fa-eye"></i> 15.7K</span>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       COMPONENT: League Tables (ترتيب الدوريات الخمس الكبرى)
+       ملاحظة API: /api/standings?league=PL|LaLiga|SerieA|Bundesliga|Ligue1
+  ============================================================ -->
+  <section id="leagues" class="py-14 border-t border-gray-200 dark:border-pitch-border">
+    <h2 class="text-2xl lg:text-3xl font-black flex items-center gap-3 mb-8">
+      <span class="w-2 h-8 bg-brand-gold rounded-full"></span>
+      جداول ترتيب الدوريات الكبرى
+    </h2>
+
+    <!-- تبويبات اختيار الدوري -->
+    <div class="flex flex-wrap gap-2 mb-6" id="leagueTabs">
+      <button data-league="pl" class="league-tab active px-4 py-2 rounded-full text-sm font-bold bg-brand-green text-pitch-bg">الإنجليزي</button>
+      <button data-league="laliga" class="league-tab px-4 py-2 rounded-full text-sm font-bold bg-gray-100 dark:bg-pitch-surface hover:bg-brand-green/20">الإسباني</button>
+      <button data-league="seriea" class="league-tab px-4 py-2 rounded-full text-sm font-bold bg-gray-100 dark:bg-pitch-surface hover:bg-brand-green/20">الإيطالي</button>
+      <button data-league="bundesliga" class="league-tab px-4 py-2 rounded-full text-sm font-bold bg-gray-100 dark:bg-pitch-surface hover:bg-brand-green/20">الألماني</button>
+      <button data-league="ligue1" class="league-tab px-4 py-2 rounded-full text-sm font-bold bg-gray-100 dark:bg-pitch-surface hover:bg-brand-green/20">الفرنسي</button>
+    </div>
+
+    <div class="overflow-x-auto rounded-2xl border border-gray-200 dark:border-pitch-border">
+      <table class="w-full text-sm text-center min-w-[640px]">
+        <thead class="bg-gray-100 dark:bg-pitch-surface text-gray-500 dark:text-ink-muted">
+          <tr>
+            <th class="py-3 px-3">#</th>
+            <th class="py-3 px-3 text-right">الفريق</th>
+            <th class="py-3 px-3">لعب</th>
+            <th class="py-3 px-3">فوز</th>
+            <th class="py-3 px-3">تعادل</th>
+            <th class="py-3 px-3">خسارة</th>
+            <th class="py-3 px-3">الفارق</th>
+            <th class="py-3 px-3 font-black text-gray-900 dark:text-white">نقاط</th>
+          </tr>
+        </thead>
+        <tbody class="font-score font-semibold divide-y divide-gray-200 dark:divide-pitch-border" id="standingsBody">
+          <!-- صف افتراضي (Template) - يتكرر لكل فريق قادم من API -->
+          <tr class="hover:bg-gray-50 dark:hover:bg-pitch-surface/60">
+            <td class="py-3 border-r-4 border-brand-green">1</td>
+            <td class="py-3 px-3 text-right flex items-center gap-2 font-arabic font-bold">
+              <img src="https://api.dicebear.com/7.x/shapes/svg?seed=City" class="w-6 h-6 rounded-full bg-white"> مانشستر سيتي
+            </td>
+            <td>28</td><td>22</td><td>4</td><td>2</td><td class="text-brand-green">+48</td>
+            <td class="font-black text-gray-900 dark:text-white">70</td>
+          </tr>
+          <tr class="hover:bg-gray-50 dark:hover:bg-pitch-surface/60">
+            <td class="py-3 border-r-4 border-brand-green">2</td>
+            <td class="py-3 px-3 text-right flex items-center gap-2 font-arabic font-bold">
+              <img src="https://api.dicebear.com/7.x/shapes/svg?seed=Arsenal" class="w-6 h-6 rounded-full bg-white"> أرسنال
+            </td>
+            <td>28</td><td>21</td><td>5</td><td>2</td><td class="text-brand-green">+41</td>
+            <td class="font-black text-gray-900 dark:text-white">68</td>
+          </tr>
+          <tr class="hover:bg-gray-50 dark:hover:bg-pitch-surface/60">
+            <td class="py-3 border-r-4 border-brand-blue">3</td>
+            <td class="py-3 px-3 text-right flex items-center gap-2 font-arabic font-bold">
+              <img src="https://api.dicebear.com/7.x/shapes/svg?seed=Liverpool" class="w-6 h-6 rounded-full bg-white"> ليفربول
+            </td>
+            <td>28</td><td>19</td><td>6</td><td>3</td><td class="text-brand-green">+35</td>
+            <td class="font-black text-gray-900 dark:text-white">63</td>
+          </tr>
+          <tr class="hover:bg-gray-50 dark:hover:bg-pitch-surface/60">
+            <td class="py-3">4</td>
+            <td class="py-3 px-3 text-right flex items-center gap-2 font-arabic font-bold">
+              <img src="https://api.dicebear.com/7.x/shapes/svg?seed=Chelsea" class="w-6 h-6 rounded-full bg-white"> تشيلسي
+            </td>
+            <td>28</td><td>16</td><td>7</td><td>5</td><td class="text-brand-green">+22</td>
+            <td class="font-black text-gray-900 dark:text-white">55</td>
+          </tr>
+          <tr class="hover:bg-gray-50 dark:hover:bg-pitch-surface/60">
+            <td class="py-3 border-r-4 border-brand-live">18</td>
+            <td class="py-3 px-3 text-right flex items-center gap-2 font-arabic font-bold">
+              <img src="https://api.dicebear.com/7.x/shapes/svg?seed=Luton" class="w-6 h-6 rounded-full bg-white"> لوتون تاون
+            </td>
+            <td>28</td><td>4</td><td>6</td><td>18</td><td class="text-brand-live">-38</td>
+            <td class="font-black text-gray-900 dark:text-white">18</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="text-xs text-gray-400 dark:text-ink-muted mt-3">* الخط الأخضر: تأهل لدوري الأبطال — الخط الأحمر: منطقة الهبوط.</p>
+  </section>
+
+  <!-- ============================================================
+       COMPONENT: Player / Team Profile Card (نموذج بطاقة لاعب)
+       ملاحظة API: /api/players/{id} - يحتوي الصورة، الرقم، الإحصائيات
+  ============================================================ -->
+  <section id="stats" class="py-14 border-t border-gray-200 dark:border-pitch-border">
+    <h2 class="text-2xl lg:text-3xl font-black flex items-center gap-3 mb-8">
+      <span class="w-2 h-8 bg-brand-green rounded-full"></span>
+      بطاقة لاعب مميز
+    </h2>
+
+    <div class="bg-gradient-to-br from-pitch-surface to-pitch-elevated rounded-3xl p-8 lg:p-10 grid lg:grid-cols-3 gap-8 items-center border border-pitch-border">
+      <!-- صورة اللاعب + الرقم -->
+      <div class="flex flex-col items-center relative">
+        <span class="absolute -top-4 -right-2 font-score text-7xl font-bold text-brand-green/20">10</span>
+        <img src="https://api.dicebear.com/7.x/personas/svg?seed=Player10" class="w-40 h-40 rounded-full border-4 border-brand-green shadow-glow-green bg-white" alt="صورة اللاعب">
+        <h3 class="text-2xl font-black text-white mt-4">كريم بنزيمي</h3>
+        <p class="text-brand-gold text-sm font-bold">مهاجم — النصر السعودي</p>
+      </div>
+
+      <!-- إحصائيات اللاعب -->
+      <div class="lg:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div class="bg-pitch-bg/50 rounded-xl p-4 text-center">
+          <p class="font-score text-3xl font-bold text-brand-green">27</p>
+          <p class="text-xs text-ink-muted mt-1">هدف هذا الموسم</p>
+        </div>
+        <div class="bg-pitch-bg/50 rounded-xl p-4 text-center">
+          <p class="font-score text-3xl font-bold text-brand-green">9</p>
+          <p class="text-xs text-ink-muted mt-1">تمريرة حاسمة</p>
+        </div>
+        <div class="bg-pitch-bg/50 rounded-xl p-4 text-center">
+          <p class="font-score text-3xl font-bold text-white">34</p>
+          <p class="text-xs text-ink-muted mt-1">مباراة</p>
+        </div>
+        <div class="bg-pitch-bg/50 rounded-xl p-4 text-center">
+          <p class="font-score text-3xl font-bold text-brand-gold">8.7</p>
+          <p class="text-xs text-ink-muted mt-1">تقييم متوسط</p>
+        </div>
+        <div class="col-span-2 sm:col-span-4 flex gap-4 mt-2">
+          <div class="flex-1 bg-pitch-bg/50 rounded-xl p-4">
+            <div class="flex justify-between text-xs text-ink-muted mb-1"><span>الدقة التهديفية</span><span>78%</span></div>
+            <div class="w-full h-2 bg-pitch-border rounded-full overflow-hidden"><div class="h-full bg-brand-green rounded-full" style="width:78%"></div></div>
+          </div>
+          <div class="flex-1 bg-pitch-bg/50 rounded-xl p-4">
+            <div class="flex justify-between text-xs text-ink-muted mb-1"><span>اللياقة البدنية</span><span>91%</span></div>
+            <div class="w-full h-2 bg-pitch-border rounded-full overflow-hidden"><div class="h-full bg-brand-gold rounded-full" style="width:91%"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       COMPONENT: Community & Feedback (آراء المستخدمين + تقييم التجربة)
+       ملاحظة API: POST /api/feedback { rating, comment, userId }
+  ============================================================ -->
+  <section class="py-14 border-t border-gray-200 dark:border-pitch-border">
+    <h2 class="text-2xl lg:text-3xl font-black flex items-center gap-3 mb-8">
+      <span class="w-2 h-8 bg-brand-blue rounded-full"></span>
+      مجتمع كورة برو
+    </h2>
+
+    <div class="grid lg:grid-cols-3 gap-8">
+      <!-- آراء المستخدمين (Testimonials) -->
+      <div class="lg:col-span-2 grid sm:grid-cols-2 gap-5">
+        <div class="bg-gray-50 dark:bg-pitch-surface border border-gray-200 dark:border-pitch-border rounded-2xl p-5">
+          <div class="flex text-brand-gold mb-3">★★★★★</div>
+          <p class="text-sm text-gray-600 dark:text-ink-muted">"أسرع موقع لمتابعة النتائج المباشرة، التنبيهات دقيقة جداً ولا تتأخر عن الحدث الفعلي."</p>
+          <div class="flex items-center gap-2 mt-4">
+            <img src="https://api.dicebear.com/7.x/personas/svg?seed=User1" class="w-8 h-8 rounded-full bg-white">
+            <span class="text-sm font-bold">أحمد م.</span>
+          </div>
+        </div>
+        <div class="bg-gray-50 dark:bg-pitch-surface border border-gray-200 dark:border-pitch-border rounded-2xl p-5">
+          <div class="flex text-brand-gold mb-3">★★★★★</div>
+          <p class="text-sm text-gray-600 dark:text-ink-muted">"التصميم يشبه المواقع العالمية تماماً، وتجربة القراءة في الوضع الليلي مريحة جداً للعين."</p>
+          <div class="flex items-center gap-2 mt-4">
+            <img src="https://api.dicebear.com/7.x/personas/svg?seed=User2" class="w-8 h-8 rounded-full bg-white">
+            <span class="text-sm font-bold">سارة ع.</span>
+          </div>
+        </div>
+        <div class="bg-gray-50 dark:bg-pitch-surface border border-gray-200 dark:border-pitch-border rounded-2xl p-5 sm:col-span-2">
+          <div class="flex text-brand-gold mb-3">★★★★☆</div>
+          <p class="text-sm text-gray-600 dark:text-ink-muted">"جداول الترتيب تفاعلية وسهلة، أتمنى إضافة تنبيهات مخصصة لأندية معينة مستقبلاً."</p>
+          <div class="flex items-center gap-2 mt-4">
+            <img src="https://api.dicebear.com/7.x/personas/svg?seed=User3" class="w-8 h-8 rounded-full bg-white">
+            <span class="text-sm font-bold">يوسف ك.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- نموذج تقييم تجربة المستخدم -->
+      <div class="bg-gradient-to-br from-brand-green/10 to-transparent border border-brand-green/30 rounded-2xl p-6">
+        <h3 class="font-black text-lg mb-1">قيّم تجربتك معنا</h3>
+        <p class="text-xs text-gray-500 dark:text-ink-muted mb-4">رأيك يساعدنا على تطوير المنصة باستمرار.</p>
+
+        <div class="flex gap-2 justify-center mb-4 text-2xl" id="starRating">
+          <button class="star text-gray-300 dark:text-pitch-border hover:text-brand-gold" data-star="1">★</button>
+          <button class="star text-gray-300 dark:text-pitch-border hover:text-brand-gold" data-star="2">★</button>
+          <button class="star text-gray-300 dark:text-pitch-border hover:text-brand-gold" data-star="3">★</button>
+          <button class="star text-gray-300 dark:text-pitch-border hover:text-brand-gold" data-star="4">★</button>
+          <button class="star text-gray-300 dark:text-pitch-border hover:text-brand-gold" data-star="5">★</button>
+        </div>
+
+        <textarea placeholder="اكتب ملاحظاتك هنا..." rows="3"
+          class="w-full bg-white dark:bg-pitch-bg border border-gray-200 dark:border-pitch-border rounded-xl p-3 text-sm outline-none focus:border-brand-green"></textarea>
+
+        <button id="submitFeedback" class="w-full mt-3 bg-brand-green text-pitch-bg font-bold py-2.5 rounded-xl hover:shadow-glow-green transition-shadow">
+          إرسال التقييم
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       COMPONENT: Newsletter & Social (اشتراك بريدي + تواصل اجتماعي)
+  ============================================================ -->
+  <section class="py-14 border-t border-gray-200 dark:border-pitch-border">
+    <div class="bg-pitch-surface dark:bg-pitch-surface rounded-3xl p-8 lg:p-12 grid lg:grid-cols-2 gap-8 items-center">
+      <div>
+        <h3 class="text-2xl font-black text-white">لا تفوّت أي حدث كروي</h3>
+        <p class="text-ink-muted mt-2">اشترك في نشرتنا البريدية واحصل على ملخص يومي لأهم الأخبار والنتائج مباشرة في بريدك.</p>
+        <!-- نموذج الاشتراك -->
+        <form id="newsletterForm" class="flex flex-col sm:flex-row gap-3 mt-5">
+          <input type="email" required placeholder="بريدك الإلكتروني"
+            class="flex-1 bg-pitch-bg border border-pitch-border rounded-full px-5 py-3 text-sm outline-none focus:border-brand-green text-white placeholder:text-ink-muted" />
+          <button type="submit" class="bg-brand-green text-pitch-bg font-bold px-6 py-3 rounded-full hover:shadow-glow-green transition-shadow whitespace-nowrap">
+            اشترك مجاناً
+          </button>
+        </form>
+      </div>
+
+      <!-- روابط التواصل الاجتماعي -->
+      <div class="flex lg:justify-end gap-4">
+        <a href="#" class="w-12 h-12 rounded-full bg-pitch-bg flex items-center justify-center text-xl hover:bg-brand-green hover:text-pitch-bg transition-colors"><i class="fa-brands fa-x-twitter"></i></a>
+        <a href="#" class="w-12 h-12 rounded-full bg-pitch-bg flex items-center justify-center text-xl hover:bg-brand-green hover:text-pitch-bg transition-colors"><i class="fa-brands fa-instagram"></i></a>
+        <a href="#" class="w-12 h-12 rounded-full bg-pitch-bg flex items-center justify-center text-xl hover:bg-brand-green hover:text-pitch-bg transition-colors"><i class="fa-brands fa-facebook-f"></i></a>
+        <a href="#" class="w-12 h-12 rounded-full bg-pitch-bg flex items-center justify-center text-xl hover:bg-brand-green hover:text-pitch-bg transition-colors"><i class="fa-brands fa-youtube"></i></a>
+        <a href="#" class="w-12 h-12 rounded-full bg-pitch-bg flex items-center justify-center text-xl hover:bg-brand-green hover:text-pitch-bg transition-colors"><i class="fa-brands fa-tiktok"></i></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ============================================================
+     COMPONENT: Footer (خريطة الموقع + روابط قانونية + حقوق النشر)
+============================================================ -->
+<footer class="bg-pitch-surface border-t border-pitch-border mt-6">
+  <div class="max-w-7xl mx-auto px-4 lg:px-8 py-12 grid sm:grid-cols-2 lg:grid-cols-4 gap-8 text-sm">
+    <div>
+      <div class="flex items-center gap-2 mb-3">
+        <span class="w-8 h-8 rounded-lg bg-brand-green flex items-center justify-center"><i class="fa-solid fa-futbol text-pitch-bg text-sm"></i></span>
+        <span class="text-xl font-black text-white">كورة<span class="text-brand-green">برو</span></span>
+      </div>
+      <p class="text-ink-muted">وجهتك الأولى لمتابعة كرة القدم العالمية لحظة بلحظة.</p>
+    </div>
+
+    <div>
+      <h4 class="font-bold text-white mb-3">خريطة الموقع</h4>
+      <ul class="space-y-2 text-ink-muted">
+        <li><a href="#" class="hover:text-brand-green">الرئيسية</a></li>
+        <li><a href="#leagues" class="hover:text-brand-green">الدوريات</a></li>
+        <li><a href="#transfers" class="hover:text-brand-green">الانتقالات</a></li>
+        <li><a href="#videos" class="hover:text-brand-green">الفيديوهات</a></li>
+        <li><a href="#stats" class="hover:text-brand-green">الإحصائيات</a></li>
+      </ul>
+    </div>
+
+    <div>
+      <h4 class="font-bold text-white mb-3">روابط قانونية</h4>
+      <ul class="space-y-2 text-ink-muted">
+        <li><a href="#" class="hover:text-brand-green">سياسة الخصوصية</a></li>
+        <li><a href="#" class="hover:text-brand-green">شروط الاستخدام</a></li>
+        <li><a href="#" class="hover:text-brand-green">سياسة الكوكيز</a></li>
+        <li><a href="#" class="hover:text-brand-green">اتصل بنا</a></li>
+      </ul>
+    </div>
+
+    <div>
+      <h4 class="font-bold text-white mb-3">تواصل معنا</h4>
+      <p class="text-ink-muted">info@korapro.com</p>
+      <div class="flex gap-3 mt-3 text-lg text-ink-muted">
+        <a href="#" class="hover:text-brand-green"><i class="fa-brands fa-x-twitter"></i></a>
+        <a href="#" class="hover:text-brand-green"><i class="fa-brands fa-instagram"></i></a>
+        <a href="#" class="hover:text-brand-green"><i class="fa-brands fa-facebook-f"></i></a>
+      </div>
+    </div>
+  </div>
+  <div class="border-t border-pitch-border py-5 text-center text-xs text-ink-muted">
+    © 2026 كورة برو (KoraPro). جميع الحقوق محفوظة.
+  </div>
+</footer>
+
+<script>
+/* ============================================================
+   1) DARK / LIGHT MODE
+   - يعتمد أولاً على تفضيل النظام (prefers-color-scheme)
+   - ثم على اختيار المستخدم اليدوي (محفوظ في متغير الجلسة)
+============================================================ */
+(function initTheme() {
+  const root = document.documentElement;
+  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  // ملاحظة: لا يُستخدم localStorage هنا (غير مدعوم في بيئة العرض)
+  // في الإنتاج الحقيقي: استبدل هذا بـ localStorage.getItem('theme')
+  let isDark = prefersDark;
+  if (isDark) root.classList.add('dark');
+
+  document.getElementById('themeToggle').addEventListener('click', () => {
+    root.classList.toggle('dark');
+  });
+})();
+
+/* ============================================================
+   2) قائمة الموبايل
+============================================================ */
+document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+  document.getElementById('mobileMenu').classList.toggle('hidden');
+});
+
+/* ============================================================
+   3) Hero Carousel (سلايدر الأخبار العاجلة)
+============================================================ */
+(function initHeroSlider() {
+  const slides = document.querySelectorAll('.hero-slide');
+  const dotsWrap = document.getElementById('heroDots');
+  let current = 0;
+  let timer;
+
+  // بناء المؤشرات ديناميكياً
+  slides.forEach((_, i) => {
+    const dot = document.createElement('button');
+    dot.className = 'w-2.5 h-2.5 rounded-full bg-white/40 hero-dot transition-all';
+    dot.addEventListener('click', () => goTo(i));
+    dotsWrap.appendChild(dot);
+  });
+  const dots = document.querySelectorAll('.hero-dot');
+
+  function render() {
+    slides.forEach((s, i) => s.style.opacity = i === current ? '1' : '0');
+    dots.forEach((d, i) => d.classList.toggle('bg-brand-green', i === current));
+    dots.forEach((d, i) => d.classList.toggle('w-6', i === current));
+  }
+  function goTo(i) { current = i; render(); resetTimer(); }
+  function next() { current = (current + 1) % slides.length; render(); }
+  function prev() { current = (current - 1 + slides.length) % slides.length; render(); }
+  function resetTimer() { clearInterval(timer); timer = setInterval(next, 6000); }
+
+  document.getElementById('heroNext').addEventListener('click', () => { next(); resetTimer(); });
+  document.getElementById('heroPrev').addEventListener('click', () => { prev(); resetTimer(); });
+
+  render();
+  resetTimer();
+})();
+
+/* ============================================================
+   4) تبويبات الأخبار (News Tabs)
+   - في الإنتاج: كل تبويب يستدعي /api/news?category=X ويحدّث newsGrid
+============================================================ */
+document.querySelectorAll('.news-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.news-tab').forEach(b => {
+      b.classList.remove('active', 'text-brand-green', 'border-brand-green');
+      b.classList.add('text-gray-500', 'dark:text-ink-muted', 'border-transparent');
+    });
+    btn.classList.add('active', 'text-brand-green', 'border-brand-green');
+    btn.classList.remove('text-gray-500', 'dark:text-ink-muted', 'border-transparent');
+    // TODO: fetch(`/api/news?category=${btn.dataset.tab}`).then(...).then(renderNewsGrid)
+  });
+});
+
+/* ============================================================
+   5) تبويبات الدوريات (League Tabs)
+   - في الإنتاج: كل تبويب يستدعي /api/standings?league=X ويحدّث standingsBody
+============================================================ */
+document.querySelectorAll('.league-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.league-tab').forEach(b => {
+      b.classList.remove('active', 'bg-brand-green', 'text-pitch-bg');
+      b.classList.add('bg-gray-100', 'dark:bg-pitch-surface');
+    });
+    btn.classList.add('active', 'bg-brand-green', 'text-pitch-bg');
+    btn.classList.remove('bg-gray-100', 'dark:bg-pitch-surface');
+    // TODO: fetch(`/api/standings?league=${btn.dataset.league}`).then(...).then(renderStandingsTable)
+  });
+});
+
+/* ============================================================
+   6) تقييم النجوم (User Feedback)
+   - في الإنتاج: POST /api/feedback { rating, comment }
+============================================================ */
+(function initStarRating() {
+  let rating = 0;
+  const stars = document.querySelectorAll('.star');
+  stars.forEach(star => {
+    star.addEventListener('click', () => {
+      rating = parseInt(star.dataset.star);
+      stars.forEach(s => {
+        s.classList.toggle('text-brand-gold', parseInt(s.dataset.star) <= rating);
+        s.classList.toggle('text-gray-300', parseInt(s.dataset.star) > rating);
+      });
+    });
+  });
+
+  document.getElementById('submitFeedback').addEventListener('click', () => {
+    if (rating === 0) { alert('الرجاء اختيار تقييم بالنجوم أولاً'); return; }
+    // TODO: استبدل هذا بطلب API فعلي لإرسال التقييم
+    alert('شكراً لك! تم إرسال تقييمك (' + rating + ' نجوم) بنجاح.');
+  });
+})();
+
+/* ============================================================
+   7) نموذج الاشتراك بالنشرة البريدية
+============================================================ */
+document.getElementById('newsletterForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  // TODO: POST /api/newsletter/subscribe { email }
+  alert('تم الاشتراك بنجاح! ستصلك أحدث الأخبار قريباً.');
+  e.target.reset();
+});
+</script>
+
+</body>
+</html>
